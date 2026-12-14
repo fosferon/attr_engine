@@ -63,8 +63,46 @@ defmodule AttrEngine.Cascade do
       |> AttrEngine.repo().all(repo_opts)
       |> AttrEngine.repo().preload(:attribute, repo_opts)
 
+    build_attrs_meta(asas)
+  end
+
+  @doc """
+  Builds attrs_meta from ASA rows that already have their `:attribute` loaded.
+
+  This is the pure core of `resolve_attrs_meta/2`: no database access, and the
+  rows can come from any schema with the same fields (`handle`, `sort`,
+  `data_config`, `ui_config`, `searchable`, `exportable`, and an `attribute`
+  carrying the same). Use it when your application owns its own schemas for
+  these tables, so its config maps reach the cascade unchanged.
+
+  Rows are returned in the order given. Attribute configs may be plain maps or
+  `AttrEngine.Schema.Attribute` embedded structs; ASA configs are plain maps.
+  A row whose `attribute` is `nil` is a field defined on the ASA alone: its
+  configs, handle and flags come from the ASA. `type` is an atom when one
+  exists for the type name, otherwise the name as a string.
+
+  ## Example
+
+      MyApp.AttributeSetAttribute
+      |> where(attribute_set_id: ^set_id)
+      |> order_by(asc: :sort)
+      |> Repo.all()
+      |> Repo.preload(:attribute)
+      |> AttrEngine.Cascade.build_attrs_meta()
+  """
+  @no_attribute %{
+    handle: nil,
+    data_config: nil,
+    ui_config: nil,
+    searchable: false,
+    exportable: false
+  }
+
+  @spec build_attrs_meta([map()]) :: [map()]
+  def build_attrs_meta(asas) when is_list(asas) do
     Enum.map(asas, fn asa ->
-      attr = asa.attribute
+      # A field may be defined on the ASA alone, with no Attribute behind it.
+      attr = asa.attribute || @no_attribute
 
       # Layer 1 + 2: merge Attribute defaults with ASA overrides
       # Attribute configs may be embedded structs (v0.2+) or plain maps (v0.1);
@@ -75,7 +113,7 @@ defmodule AttrEngine.Cascade do
       type =
         case data_config["type"] do
           nil -> :string
-          t when is_binary(t) -> String.to_existing_atom(t)
+          t when is_binary(t) -> type_name(t)
           t when is_atom(t) -> t
         end
 
@@ -161,6 +199,15 @@ defmodule AttrEngine.Cascade do
   end
 
   # --- Private helpers ---
+
+  # A type with an atom in this VM becomes that atom. Any other type name stays a
+  # string: config is data, so it must neither create atoms nor raise. The
+  # renderers' catch-all clauses handle it like any unknown type.
+  defp type_name(name) do
+    String.to_existing_atom(name)
+  rescue
+    ArgumentError -> name
+  end
 
   # Converts an embedded struct (or nil/plain map) to a string-keyed map
   # suitable for cascade merging. Drops nil values and the embed's internal :id.

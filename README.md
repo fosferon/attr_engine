@@ -27,7 +27,7 @@ AttrEngine is for applications where **the data shape is defined at runtime, not
 ```elixir
 def deps do
   [
-    {:attr_engine, "~> 0.5"}
+    {:attr_engine, "~> 0.6"}
   ]
 end
 ```
@@ -76,6 +76,13 @@ config :attr_engine,
     "superhero" => MyApp.Components.Superhero
   }
 ```
+
+## What's new in v0.6
+
+- **`Cascade.build_attrs_meta/1`** — the pure core of `resolve_attrs_meta/2`. If your
+  application has its own schemas for `attributes` and `attribute_set_attributes`, load
+  the ASA rows yourself (preloading `:attribute`, ordered by `sort`) and pass them in:
+  your config maps reach the cascade with every key intact, and no database call is made.
 
 ## What's new in v0.5
 

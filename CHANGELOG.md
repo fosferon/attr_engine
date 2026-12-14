@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.6.0 — Pure attrs_meta builder
+
+### Added
+
+- **`AttrEngine.Cascade.build_attrs_meta/1`** — the pure core of
+  `resolve_attrs_meta/2`. Takes ASA rows with their `:attribute` already loaded,
+  from any schema with the same fields, and returns attrs_meta with no database
+  access. Applications that own their own schemas for these tables can pass
+  their rows directly, so every key in their `data_config` / `ui_config` maps
+  reaches the cascade (the `Attribute` embedded config schemas keep only the
+  keys they declare).
+- Fields defined on the ASA alone (`attribute: nil`) are supported: their
+  configs, handle and flags come from the ASA. Previously such a row raised.
+- A `data_config.type` name with no existing atom (e.g. a form field's
+  `"email"`) is kept as a string in attrs_meta instead of raising
+  `ArgumentError`; renderers treat it as an unknown type.
+
+### Changed
+
+- `resolve_attrs_meta/2` now loads the rows and delegates to
+  `build_attrs_meta/1`. Same output as before.
+
+### Notes
+
+- No schema or migration changes. Backward compatible.
+
 ## v0.5.0 — Render-time transforms + relation attributes
 
 ### Added
